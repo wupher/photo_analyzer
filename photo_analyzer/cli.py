@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import subprocess
+from urllib.parse import quote
 from pathlib import Path
 
 from .exif_reader import read_basic_info, read_raw_tags
@@ -35,6 +37,11 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--overwrite", action="store_true", help="Overwrite existing outputs"
     )
+    parser.add_argument(
+        "--clipboard",
+        action="store_true",
+        help="Copy generated files to macOS clipboard",
+    )
     parser.add_argument("--verbose", action="store_true")
     return parser.parse_args(argv)
 
@@ -47,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
 
     out_dir = Path(args.out)
     paths = [Path(p) for p in args.paths]
+    clipboard_files: list[Path] = []
 
     any_found = False
     for in_path in paths:
@@ -83,10 +91,49 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Wrote: {thumb_path}")
             print(f"Wrote: {exif_path}")
 
+        if args.clipboard:
+            if thumb_path.exists():
+                clipboard_files.append(thumb_path)
+            if exif_path.exists():
+                clipboard_files.append(exif_path)
+
     if not any_found:
         print("No supported images found.", file=sys.stderr)
         return 1
+
+    if args.clipboard:
+        if sys.platform != "darwin":
+            print("Warning: --clipboard is only supported on macOS.", file=sys.stderr)
+        elif clipboard_files:
+            _copy_files_to_macos_clipboard(clipboard_files)
+        else:
+            print("Warning: no files to copy to clipboard.", file=sys.stderr)
     return 0
+
+
+def _copy_files_to_macos_clipboard(paths: list[Path]) -> None:
+    try:
+        posix_paths = [p.resolve().as_posix() for p in paths]
+        js_array = ", ".join([f'"{p}"' for p in posix_paths])
+        script = f"""
+            ObjC.import('AppKit');
+            ObjC.import('Foundation');
+            var pb = $.NSPasteboard.generalPasteboard;
+            pb.clearContents;
+            var items = $.NSMutableArray.alloc.init;
+            var paths = [{js_array}];
+            for (var i = 0; i < paths.length; i++) {{
+              var url = $.NSURL.fileURLWithPath(paths[i]);
+              items.addObject(url);
+            }}
+            pb.writeObjects(items);
+            // Also write legacy filenames type for broader app compatibility.
+            var filenamesArray = $.NSArray.arrayWithArray(paths);
+            pb.setPropertyListForType(filenamesArray, $.NSFilenamesPboardType);
+        """
+        subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", script], check=True)
+    except Exception as exc:
+        print(f"Warning: failed to copy to clipboard: {exc}", file=sys.stderr)
 
 
 if __name__ == "__main__":

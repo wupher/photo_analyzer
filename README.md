@@ -36,6 +36,7 @@ Flags:
 - `--thumb-quality INT` JPEG quality (default `85`)
 - `--include-raw-tags/--no-include-raw-tags` include raw tag dump (default `true`)
 - `--overwrite` overwrite existing outputs (default `false`)
+- `--clipboard` copy generated files to macOS clipboard
 - `--verbose`
 
 ## Output layout

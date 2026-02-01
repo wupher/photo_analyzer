@@ -1,0 +1,26 @@
+[project]
+name = "photo_analyzer"
+version = "0.1.0"
+description = "CLI tool to generate thumbnails and EXIF summaries for photos"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+  "Pillow>=10.4",
+  "exifread>=3.0",
+]
+
+[project.optional-dependencies]
+raw = ["rawpy>=0.20"]
+
+[project.scripts]
+photo-analyzer = "photo_analyzer.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8.2"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
